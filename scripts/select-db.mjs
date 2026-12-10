@@ -32,6 +32,15 @@ if (direct || prefixed) {
   process.exit(1);
 }
 
+if (process.env.VERCEL && (process.env.SESSION_SECRET ?? "").length < 16) {
+  console.error(
+    "\n[select-db] SESSION_SECRET is missing or shorter than 16 characters.\n" +
+      "In Vercel open this project -> Settings -> Environment Variables, add SESSION_SECRET\n" +
+      "(a long random string, e.g. from `openssl rand -base64 32`) for all environments, then redeploy.\n",
+  );
+  process.exit(1);
+}
+
 const path = "prisma/schema.prisma";
 const src = readFileSync(path, "utf8");
 const out = src.replace(
