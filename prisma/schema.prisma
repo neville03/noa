@@ -1,0 +1,196 @@
+// Noa data model.
+// SQLite is used for local development; switch `provider` to "postgresql" for production.
+// JSON-shaped columns are stored as strings and parsed in lib/json.ts so the schema
+// stays portable between SQLite and Postgres.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  /// "ADMIN" (BVR staff) or "CREATIVE" (talent)
+  role         String   @default("CREATIVE")
+  /// "ACTIVE" or "SUSPENDED"
+  status       String   @default("ACTIVE")
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime?
+  profile      Profile?
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  handle    String   @unique
+  name      String
+  firstName String
+  /// Short title, e.g. "Singer and guitarist"
+  title     String
+  city      String
+  /// "PERFORMER" or "ATHLETE"
+  kind      String   @default("PERFORMER")
+  /// Talent category key: music | dance | comedy | sport
+  category  String
+  /// Sub-category key, e.g. vocalist, dj, basketball
+  sub       String
+  /// Comma separated lower-case tags used for opportunity matching (genres, instruments, level...)
+  tags      String   @default("")
+  photo     String?
+  /// Mobile money number payouts go to, e.g. "MTN 0772 123 418"
+  momo      String   @default("")
+  whatsapp  String   @default("")
+  /// JSON: { "TikTok": 12400, "Instagram": 2100 }
+  socials   String   @default("{}")
+  /// JSON: [{ "name": "Event set", "price": 200000 }]
+  packages  String   @default("[]")
+  /// WhatsApp alert for opportunities that match 85%+
+  oppAlerts Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site      Site?
+  enquiries Enquiry[]
+  oppStates OpportunityState[]
+  products  Product[]
+  orders    Order[]
+}
+
+model Site {
+  id          String   @id @default(cuid())
+  profileId   String   @unique
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  theme       String   @default("stage")
+  headline    String   @default("")
+  story       String   @default("")
+  /// JSON: { about: true, highlights: true, gallery: true, work: true, shop: true, contact: true, ... }
+  sections    String   @default("{}")
+  /// JSON: [["2026", "Opened for ..."]]
+  highlights  String   @default("[]")
+  /// JSON: [{ "src": "/photos/singer.webp", "cap": "Live at ..." }]
+  gallery     String   @default("[]")
+  /// JSON: [["Quote", "Who said it"]]
+  testimonials String  @default("[]")
+  views       Int      @default(0)
+  published   Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+model Enquiry {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  fromName  String
+  contact   String   @default("")
+  what      String
+  eventDate String?
+  budget    Int?
+  message   String   @default("")
+  /// NEW | REPLIED | BOOKED | DECLINED
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+}
+
+model Opportunity {
+  id        String   @id @default(cuid())
+  title     String
+  org       String
+  /// Gig | Festival | Brand deal | Grant | Casting | Scholarship | Competition | Job | Trial
+  type      String
+  /// Comma separated lower-case tags (category, sub-category, genres...)
+  tags      String
+  location  String
+  deadline  DateTime
+  pay       String
+  source    String   @default("")
+  url       String   @default("")
+  details   String   @default("")
+  /// DRAFT | PUBLISHED | ARCHIVED
+  status    String   @default("PUBLISHED")
+  sponsored Boolean  @default(false)
+  createdAt DateTime @default(now())
+  states    OpportunityState[]
+}
+
+model OpportunityState {
+  id            String      @id @default(cuid())
+  profileId     String
+  profile       Profile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  saved         Boolean     @default(false)
+  hidden        Boolean     @default(false)
+  appliedAt     DateTime?
+  application   String      @default("")
+
+  @@unique([profileId, opportunityId])
+}
+
+model Product {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// tee | hoodie | cap
+  type      String
+  name      String
+  text      String   @default("")
+  /// display | script | mono
+  font      String   @default("display")
+  color     String   @default("#111527")
+  ink       String   @default("#FFC22E")
+  logo      String?
+  price     Int
+  live      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  profileId  String
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  buyerName  String
+  buyerPhone String
+  address    String   @default("")
+  size       String
+  qty        Int      @default(1)
+  /// Amount the buyer paid (UGX)
+  amount     Int
+  /// Creative's share at the time of the order (UGX)
+  share      Int
+  /// 0 Paid, 1 Printing, 2 On the way, 3 Delivered, -1 Cancelled
+  status     Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Ad {
+  id          String   @id @default(cuid())
+  advertiser  String
+  title       String
+  sub         String   @default("")
+  /// Banner | Feed | Classified
+  placement   String
+  /// All | Performers | Athletes
+  audience    String   @default("All")
+  /// Live | Scheduled | In review | Ended
+  status      String   @default("In review")
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  /// Weekly rate (UGX)
+  rate        Int      @default(0)
+  cta         String   @default("Learn more")
+  url         String   @default("")
+  image       String?
+  createdAt   DateTime @default(now())
+}
