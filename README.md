@@ -48,7 +48,16 @@ Example logins (password `noa-demo-2026`):
 - `isaac@noa.ug`: performer (singer and guitarist)
 - `ivan@noa.ug`: athlete (basketball)
 
-`npm run db:reset` wipes the database and reloads the example data.
+`npm run db:seed` loads the example data only into an empty database. `npm run db:reset` wipes everything and reloads it.
+
+The database is picked from `DATABASE_URL`: a `file:` URL uses SQLite, a `postgres://` or `postgresql://` URL uses Postgres (`scripts/select-db.mjs` sets the Prisma provider before each build).
+
+## Deploying to Vercel
+
+1. In Vercel, **Add New → Project** and import this GitHub repo. Leave the framework as Next.js.
+2. Before deploying, add a Postgres database: **Storage → Create Database → Neon** (or Prisma Postgres) and connect it to the project. This sets `DATABASE_URL`.
+3. Under **Settings → Environment Variables**, add `SESSION_SECRET` (any long random string, e.g. from `openssl rand -base64 32`) and `NEXT_PUBLIC_SITE_URL` (the site's URL, no trailing slash).
+4. Deploy. The build (`npm run vercel-build`) creates the tables and loads the example data the first time only; later deploys keep your data.
 
 ## Project layout
 
@@ -72,7 +81,7 @@ middleware.ts             route gate for /app and /admin
 
 ## Before going to production
 
-- **Database**: change `provider` in `prisma/schema.prisma` to `postgresql`, set `DATABASE_URL`, and use `prisma migrate` instead of `db push`.
+- **Database**: deploys use `prisma db push` to create and update tables. Before real users, switch to `prisma migrate` so schema changes are reviewed and reversible, and remove the example accounts (or change their passwords).
 - **Images**: photos, logos and ad images are resized in the browser and stored as data URLs in the database. Move them to object storage (S3, R2 or similar) before real traffic.
 - **Payments**: the merch checkout records the order and says the team will confirm payment. Mobile money collection (MTN/Airtel) and payouts to talent still need to be connected.
 - **Messaging**: "WhatsApp me 85%+ matches" is stored as a preference; nothing sends alerts yet. Replies to booking requests open WhatsApp with a drafted message.

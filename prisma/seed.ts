@@ -4,7 +4,8 @@
  *   admin@noa.ug    BVR console
  *   isaac@noa.ug    performer (singer and guitarist)
  *   ivan@noa.ug     athlete (basketball)
- * Run with: npm run db:seed   (wipes existing data first)
+ * npm run db:seed    loads it only into an empty database (safe on a live site)
+ * npm run db:reset   wipes everything and reloads it
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -23,6 +24,14 @@ const BASE: Record<string, number> = { tee: 18000, hoodie: 42000, cap: 14000 };
 const share = (type: string, price: number) => Math.max(0, Math.round(((price - BASE[type]) * 0.75) / 500) * 500);
 
 async function main() {
+  if (process.argv.includes("--if-empty") && (await db.user.count()) > 0) {
+    console.log("Database already has data, skipping example data.");
+    return;
+  }
+  if (!process.argv.includes("--force") && !process.argv.includes("--if-empty")) {
+    console.log("Pass --if-empty (keeps existing data) or --force (wipes everything).");
+    return;
+  }
   await db.order.deleteMany();
   await db.product.deleteMany();
   await db.opportunityState.deleteMany();

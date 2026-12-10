@@ -11,10 +11,9 @@ export const metadata = { title: "Talent" };
 export default async function TalentPage({ searchParams }: { searchParams: Promise<{ q?: string; cat?: string }> }) {
   const { q = "", cat = "" } = await searchParams;
   const term = q.trim();
-  const profiles = await db.profile.findMany({
+  const all = await db.profile.findMany({
     where: {
       ...(cat ? { category: cat } : {}),
-      ...(term ? { OR: [{ name: { contains: term } }, { handle: { contains: term.toLowerCase() } }, { city: { contains: term } }, { user: { email: { contains: term.toLowerCase() } } }] } : {}),
     },
     include: {
       user: { select: { id: true, email: true, status: true, lastSeenAt: true } },
@@ -23,8 +22,11 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
       products: { where: { live: true }, select: { id: true } },
     },
     orderBy: { createdAt: "desc" },
-    take: 200,
+    take: 1000,
   });
+  // Filtered here so search is case-insensitive on both SQLite and Postgres.
+  const t = term.toLowerCase();
+  const profiles = (t ? all.filter((p) => [p.name, p.handle, p.city, p.user.email].some((v) => v.toLowerCase().includes(t))) : all).slice(0, 200);
   return (
     <>
       <Head title="Talent" />
